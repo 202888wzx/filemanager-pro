@@ -1,0 +1,76 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: filemanager-files
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: filemanager-config
+data:
+  FILE_STORAGE_PATH: /data/filemanager/files
+  FILE_TEMP_PATH: /data/filemanager/temp
+  AI_ENABLED: "false"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: filemanager-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: filemanager-backend
+  template:
+    metadata:
+      labels:
+        app: filemanager-backend
+    spec:
+      containers:
+        - name: backend
+          image: filemanager-pro-backend:0.1.0
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: filemanager-config
+          env:
+            - name: DB_URL
+              value: jdbc:mysql://mysql:3306/filemanager_pro?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+            - name: DB_USERNAME
+              value: filemanager
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: filemanager-secret
+                  key: db-password
+          volumeMounts:
+            - name: files
+              mountPath: /data/filemanager
+          resources:
+            requests:
+              cpu: 200m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+      volumes:
+        - name: files
+          persistentVolumeClaim:
+            claimName: filemanager-files
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: filemanager-backend
+spec:
+  selector:
+    app: filemanager-backend
+  ports:
+    - port: 8080
+      targetPort: 8080

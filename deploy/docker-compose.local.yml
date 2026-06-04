@@ -1,0 +1,47 @@
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: filemanager_pro
+      MYSQL_USER: filemanager
+      MYSQL_PASSWORD: filemanager
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  backend:
+    build: ../backend
+    depends_on:
+      - mysql
+      - redis
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/filemanager_pro?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+      DB_USERNAME: filemanager
+      DB_PASSWORD: filemanager
+      DB_DRIVER: com.mysql.cj.jdbc.Driver
+      REDIS_HOST: redis
+      FILE_STORAGE_PATH: /data/filemanager/files
+      FILE_TEMP_PATH: /data/filemanager/temp
+      AI_ENABLED: "false"
+    ports:
+      - "8080:8080"
+    volumes:
+      - file-data:/data/filemanager
+
+  frontend:
+    build: ../frontend
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+
+volumes:
+  mysql-data:
+  file-data:
